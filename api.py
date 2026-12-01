@@ -26,8 +26,10 @@ def verify_token(api_key: str = Security(api_key_header)):
 
 @app.get("/health")
 def health():
-    """Indique si l'API fonctionne."""
-    return {"status": "ok"}
+    """Indique si l'API fonctionne et si la base finale est disponible."""
+    if not os.path.exists(FINAL_DB):
+        raise HTTPException(status_code=503, detail="Base finale introuvable : lancer pipeline.py")
+    return {"status": "ok", "database" : "disponible"}
 
 
 @app.get("/sales-by-country", dependencies=[Depends(verify_token)])
