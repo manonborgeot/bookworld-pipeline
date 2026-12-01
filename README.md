@@ -154,7 +154,27 @@ L'API est alors accessible à l'adresse `http://127.0.0.1:8000`. Pour l'arrêter
 
 > Le fichier `.env` est lu au démarrage de l'API : après toute modification du token, arrêtez puis relancez le serveur.
 
-### 3. Endpoints
+### 3. Utiliser le token
+
+Le token doit être envoyé dans l'en-tête HTTP `X-API-Key` de chaque requête vers un endpoint protégé.
+
+**Depuis la documentation interactive** : ouvrez `http://127.0.0.1:8000/docs`, cliquez sur **Authorize** (cadenas en haut à droite), collez votre token, puis testez les endpoints avec **Try it out**.
+
+**En ligne de commande** :
+
+```powershell
+# Windows (PowerShell) : utiliser curl.exe
+curl.exe -H "X-API-Key: votre_token" http://127.0.0.1:8000/sales-by-country
+```
+
+```bash
+# macOS / Linux
+curl -H "X-API-Key: votre_token" http://127.0.0.1:8000/sales-by-country
+```
+
+---
+
+### 4. Endpoints
 
 | Méthode | Endpoint | Authentification | Description |
 |---|---|---|---|
@@ -192,25 +212,7 @@ Exemple de réponse (extrait, valeurs en euros variables selon le taux du jour) 
 
 `total_revenue_*` correspond au chiffre d'affaires **net après remise** ; `total_gross_revenue_*` au chiffre d'affaires brut.
 
-### 4. Utiliser le token
-
-Le token doit être envoyé dans l'en-tête HTTP `X-API-Key` de chaque requête vers un endpoint protégé.
-
-**Depuis la documentation interactive** : ouvrez `http://127.0.0.1:8000/docs`, cliquez sur **Authorize** (cadenas en haut à droite), collez votre token, puis testez les endpoints avec **Try it out**.
-
-**En ligne de commande** :
-
-```powershell
-# Windows (PowerShell) : utiliser curl.exe
-curl.exe -H "X-API-Key: votre_token" http://127.0.0.1:8000/sales-by-country
-```
-
-```bash
-# macOS / Linux
-curl -H "X-API-Key: votre_token" http://127.0.0.1:8000/sales-by-country
-```
-
----
+Ouvrir directement http://127.0.0.1:8000/sales-by-country dans la barre d'adresse du navigateur renvoie une erreur 401 : le navigateur n'envoie pas l'en-tête X-API-Key. Utilisez la page /docs ou une commande curl
 
 ## Structure du projet
 
