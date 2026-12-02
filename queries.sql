@@ -25,12 +25,12 @@ FROM countries;
 SELECT 
 c.channel_code, 
 c.channel_name, 
-ROUND(SUM(s.revenue_eur),2) AS total_net_revenue, 
+ROUND(SUM(s.revenue_gbp),2) AS total_net_revenue_gbp, 
 COUNT(s.order_id) AS total_orders
 FROM sales as s
 JOIN channels as c 
 ON s.channel_code = c.channel_code
 GROUP BY c.channel_code, c.channel_name
-ORDER BY total_net_revenue DESC;
+ORDER BY total_net_revenue_gbp DESC;
 
 -- Vérification croisée : total = 240 commandes et 24 026,60 €, identique à sales_by_country.
