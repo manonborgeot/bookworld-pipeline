@@ -21,7 +21,7 @@ FROM countries;
 -- Requêtes d'analyse – Base finale : bookworld_final.db
 -- ============================================================
 
--- CA net en EUR et nombre de commandespar canal de vente
+-- CA net en GBP et nombre de commandes par canal de vente
 SELECT 
 c.channel_code, 
 c.channel_name, 
@@ -33,4 +33,4 @@ ON s.channel_code = c.channel_code
 GROUP BY c.channel_code, c.channel_name
 ORDER BY total_net_revenue_gbp DESC;
 
--- Vérification croisée : total = 240 commandes et 24 026,60 €, identique à sales_by_country.
+-- Vérification croisée : total = 240 commandes et 20 058,94 £, identique à sales_by_country.
