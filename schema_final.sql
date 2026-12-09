@@ -31,7 +31,7 @@ CREATE TABLE exchange_rates (
 );
 
 CREATE TABLE catalogue (
-    book_id  TEXT PRIMARY KEY,
+    book_id  TEXT PRIMARY KEY NOT NULL,
     book_name  TEXT NOT NULL,
     price_gbp REAL,
     price_eur REAL,
