@@ -77,7 +77,7 @@ bookworld-pipeline/
 
 ## Exécuter le pipeline
 
-Depuis la racine du projet, avec l'environnement virtuel activé :
+Depuis n'importe quel dossier, avec l'environnement virtuel activé :
 
 ```bash
 python pipeline.py
