@@ -6,11 +6,13 @@ import secrets
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
+from pathlib import Path
 
-load_dotenv()                                    
+                                
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 API_TOKEN = os.getenv("BOOKWORLD_API_TOKEN")
-
-FINAL_DB = "bookworld_final.db"
+FINAL_DB = BASE_DIR / "bookworld_final.db"
 
 app = FastAPI(title="BookWorld API")
 
@@ -26,11 +28,18 @@ def verify_token(api_key: str = Security(api_key_header)):
 
 @app.get("/health")
 def health():
-    """Indique si l'API fonctionne et si la base finale est disponible."""
-    if not os.path.exists(FINAL_DB):
-        raise HTTPException(status_code=503, detail="Base finale introuvable : lancer pipeline.py")
-    return {"status": "ok", "database" : "disponible"}
-
+    """Indique si l'API fonctionne et si la base finale est lisible."""
+    try:
+        conn = sqlite3.connect(FINAL_DB.as_uri() + "?mode=ro", uri=True)
+        try:
+            nb_pays = conn.execute("SELECT COUNT(*) FROM sales_by_country").fetchone()[0]
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        raise HTTPException(status_code=503, detail="Base finale illisible : relancer pipeline.py")
+    if nb_pays == 0:
+        raise HTTPException(status_code=503, detail="Base finale vide : relancer pipeline.py")
+    return {"status": "ok", "database": "disponible", "countries": nb_pays}
 
 @app.get("/sales-by-country", dependencies=[Depends(verify_token)])
 def sales_by_country():
