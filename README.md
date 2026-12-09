@@ -77,11 +77,13 @@ bookworld-pipeline/
 
 ## Exécuter le pipeline
 
-Depuis n'importe quel dossier, avec l'environnement virtuel activé :
+Avec l'environnement virtuel activé, depuis la racine du projet :
 
 ```bash
 python pipeline.py
 ```
+
+Le pipeline peut aussi être lancé depuis un autre dossier, en indiquant le chemin du fichier (par exemple `python bookworld-pipeline/pipeline.py`) : les chemins des fichiers sources, du schéma et de la base finale sont construits à partir de l'emplacement de `pipeline.py`.
 
 Le pipeline crée (ou recrée) la base finale `bookworld_final.db` à la racine du projet. Il peut être relancé autant de fois que nécessaire : la base est entièrement reconstruite à chaque exécution.
 
@@ -103,11 +105,20 @@ Démarrage du pipeline BookWorld
 Pipeline terminé : base finale créée.
 ```
 
-En cas de problème (fichier source absent, site ou API inaccessible, incohérence dans les données), le pipeline s'arrête et indique l'étape en cause :
+En cas de problème, le pipeline s'arrête, indique l'étape en cause et renvoie un code de sortie 1 :
 
 ```
-ÉCHEC du pipeline pendant l'étape « extraction des ventes » : [Errno 2] No such file or directory: 'data/sales_raw.csv'
+ÉCHEC du pipeline pendant l'étape « extraction des ventes » : [Errno 2] No such file or directory: '…/data/sales_raw.csv'
 ```
+
+Les contrôles qui arrêtent le pipeline :
+
+- fichier source ou schéma absent ; site ou API inaccessible ; aucun livre trouvé sur la page ;
+- `order_id` en double dans les ventes ;
+- titre ou code pays en double dans un référentiel (jointures vérifiées avec `validate`) ;
+- vente dont le titre n'a pas de prix dans le catalogue ;
+- code pays absent du référentiel et de la table de corrections `CORRECTIONS` ;
+- au chargement, toute ligne qui ne respecte pas une clé primaire ou étrangère de la base finale.
 
 ---
 
@@ -152,6 +163,14 @@ uvicorn api:app --reload
 
 L'API est alors accessible à l'adresse `http://127.0.0.1:8000`. Pour l'arrêter : `Ctrl+C`.
 
+Depuis un autre dossier, indiquez à uvicorn où se trouve `api.py` avec l'option `--app-dir` :
+
+```bash
+uvicorn api:app --app-dir bookworld-pipeline --reload
+```
+
+La base finale et le fichier `.env` sont recherchés à côté de `api.py`, quel que soit le dossier de lancement.
+
 > Le fichier `.env` est lu au démarrage de l'API : après toute modification du token, arrêtez puis relancez le serveur.
 
 ### 3. Utiliser le token
@@ -178,13 +197,15 @@ curl -H "X-API-Key: votre_token" http://127.0.0.1:8000/sales-by-country
 
 | Méthode | Endpoint | Authentification | Description |
 |---|---|---|---|
-| GET | `/health` | Non | Indique si l'API fonctionne et si la base finale est disponible |
+| GET | `/health` | Non | Indique si l'API fonctionne et si la base finale est lisible |
 | GET | `/sales-by-country` | **Oui** (token) | Renvoie les ventes agrégées par pays, triées par chiffre d'affaires décroissant |
 
 **`GET /health`**
 
-- `200` : `{"status": "ok", "database": "disponible"}`
-- `503` : la base finale est introuvable (le pipeline n'a pas été exécuté)
+- `200` : `{"status": "ok", "database": "disponible", "countries": 8}`
+- `503` : la base finale est absente, illisible ou vide (relancer `python pipeline.py`)
+
+`/health` ouvre la base en lecture seule et interroge la table `sales_by_country` : il vérifie que les données sont réellement disponibles, et pas seulement que le fichier existe.
 
 **`GET /sales-by-country`**
 
@@ -212,7 +233,7 @@ Exemple de réponse (extrait, valeurs en euros variables selon le taux du jour) 
 
 `total_revenue_*` correspond au chiffre d'affaires **net après remise** ; `total_gross_revenue_*` au chiffre d'affaires brut.
 
-Ouvrir directement http://127.0.0.1:8000/sales-by-country dans la barre d'adresse du navigateur renvoie une erreur 401 : le navigateur n'envoie pas l'en-tête X-API-Key. Utilisez la page /docs ou une commande curl
+> Ouvrir directement `http://127.0.0.1:8000/sales-by-country` dans la barre d'adresse du navigateur renvoie une erreur 401 : le navigateur n'envoie pas l'en-tête `X-API-Key`. Utilisez la page `/docs` ou une commande `curl`.
 
 ## Structure du projet
 
@@ -226,6 +247,7 @@ Ouvrir directement http://127.0.0.1:8000/sales-by-country dans la barre d'adress
 | `.env.example` | Modèle du fichier de configuration du token (à copier en `.env`) |
 | `.gitignore` | Fichiers exclus du dépôt : données sources, bases générées, secrets, environnement virtuel |
 | `notebooks/01_exploration.ipynb` | Exploration des sources et mise au point des transformations |
+| `notebooks/02_analyses.ipynb` | Analyses complémentaires sur la base finale (lecture seule) : panier moyen, graphiques de la soutenance |
 | `data/` | Fichiers sources, à ajouter manuellement (non versionnés) |
 | `bookworld_final.db` | Base finale, générée par `pipeline.py` (non versionnée) |
 
@@ -246,7 +268,7 @@ Ouvrir directement http://127.0.0.1:8000/sales-by-country dans la barre d'adress
 
 - **RGPD** : les noms et prénoms des clients ne sont jamais chargés par le pipeline (lecture sélective des colonnes du CSV) ; ils n'apparaissent dans aucune table de la base finale.
 - **Taux de change** : un taux unique, celui du jour d'exécution, est appliqué à tous les prix. Le chiffre d'affaires en euros varie donc d'une exécution à l'autre ; le taux et sa date sont conservés dans la table `exchange_rates`.
-- **Qualité des données** : le code pays NL, absent du référentiel, est complété par une règle de correction explicite ; tout autre code inconnu arrête le pipeline avec un message clair.
+- **Qualité des données** : les codes pays absents du référentiel sont complétés à partir de la table `CORRECTIONS` (aujourd'hui NL, 19 commandes), uniquement s'ils manquent : si le référentiel est corrigé à la source, il l'emporte. Tout autre code inconnu arrête le pipeline avec un message clair. Les jointures sont vérifiées (`validate`) pour qu'un doublon dans un référentiel ne duplique jamais de ventes.
 - **Périmètre** : seule la première page du catalogue est scrapée (20 livres), conformément à l'énoncé.
 
 Le détail des choix réalisés est présenté dans le rapport du projet.
