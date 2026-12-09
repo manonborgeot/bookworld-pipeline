@@ -6,16 +6,19 @@ import requests
 from bs4 import BeautifulSoup
 import os
 import sys
+from pathlib import Path
 
 # --- Paramètres ---
-SALES_CSV = "data/sales_raw.csv"
-REFERENCE_DB = "data/bookworld_reference.db"
-FINAL_DB = "bookworld_final.db"
-SCHEMA_SQL = "schema_final.sql"
+BASE_DIR = Path(__file__).resolve().parent   # le dossier qui contient pipeline.py
+
+SALES_CSV = BASE_DIR / "data" / "sales_raw.csv"
+REFERENCE_DB = BASE_DIR / "data" / "bookworld_reference.db"
+FINAL_DB = BASE_DIR / "bookworld_final.db"
+SCHEMA_SQL = BASE_DIR / "schema_final.sql"
 CATALOGUE_URL = "https://books.toscrape.com/"
 EXCHANGE_URL = "https://api.frankfurter.dev/v2/rate/gbp/eur"
 SALES_COLUMNS = ["order_id","order_date","book_id","country_code","channel_code","quantity","discount_rate","book_name"]          # colonnes à lire dans le CSV (sans les noms clients)
-CORRECTIONS = {"NL": "Netherlands"}
+CORRECTIONS = {"NL": {"country_name": "Netherlands", "currency_code": "EUR"}}
 
 
 # --- 1. Extraction ---
@@ -108,20 +111,22 @@ def transform(sales, countries, channels, catalogue, exchange_rates):
         raise ValueError(f"{doublons} order_id en double : vérifier le fichier source")
     
     # 4. Jointure ventes ↔ catalogue (book_name) + contrôle : aucun prix manquant
-    sales = sales.merge(catalogue, on="book_name", how="left")
+    sales = sales.merge(catalogue, on="book_name", how="left", validate="many_to_one")
     titres_sans_prix = sales.loc[sales["price_gbp"].isna(), "book_name"].unique()
     if len(titres_sans_prix) > 0:
         raise ValueError(f"Titres sans prix dans le catalogue : {list(titres_sans_prix)}")
     
     # 5. Jointure ventes ↔ pays + correction NL + contrôle : aucun pays sans nom
     countries = countries.copy()
-    sales = sales.merge(countries[["country_code", "country_name"]], on="country_code", how="left")
-    sales["country_name"] = sales["country_name"].fillna(sales["country_code"].map(CORRECTIONS))
+    absents = [code for code in CORRECTIONS if code not in set(countries["country_code"])]
+    lignes = pd.DataFrame([{"country_code": code, **CORRECTIONS[code]} for code in absents])
+    countries = pd.concat([countries, lignes], ignore_index=True)
+    sales = sales.merge(countries[["country_code", "country_name"]], on="country_code", how="left", validate="many_to_one")
+
     manquants = sales.loc[sales["country_name"].isna(), "country_code"].unique()
     if len(manquants) > 0:
         raise ValueError(f"Codes pays absents du référentiel : {list(manquants)}. Les ajouter dans CORRECTIONS.")
-    ligne_nl = pd.DataFrame([{"country_code": "NL", "country_name": CORRECTIONS["NL"], "currency_code": "EUR"}])
-    
+
     # 6. Calcul du CA brut et net
     sales["gross_revenue_gbp"] = sales['quantity'] * sales['price_gbp']
     sales["gross_revenue_eur"] = sales['quantity'] * sales['price_eur']
@@ -144,7 +149,6 @@ def transform(sales, countries, channels, catalogue, exchange_rates):
         .sort_values(by='total_revenue_eur', ascending=False, ignore_index=True)
 )
     # 8. Préparation des 6 tables finales (colonnes dans l'ordre du schéma)
-    countries = pd.concat([countries, ligne_nl], ignore_index=True)
     countries_final = countries[["country_code", "country_name", "currency_code"]]
 
     channels_final = channels[["channel_code", "channel_name", "acquisition_cost_gbp", "channel_group", "is_active"]]
@@ -152,7 +156,7 @@ def transform(sales, countries, channels, catalogue, exchange_rates):
     # exchange_rate : déjà au format attendu, rien à faire 
 
     livres_ids = sales[["book_id", "book_name"]].drop_duplicates()
-    catalogue_final = catalogue.merge(livres_ids, on="book_name", how='left')
+    catalogue_final = catalogue.merge(livres_ids, on="book_name", how='left', validate="many_to_one")
     catalogue_final["rate_date"] = rate_date
     catalogue_final = catalogue_final[["book_id", "book_name", "price_gbp", "price_eur", "rate_date"]]
 
