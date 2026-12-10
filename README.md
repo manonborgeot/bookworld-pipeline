@@ -250,6 +250,7 @@ Exemple de réponse (extrait, valeurs en euros variables selon le taux du jour) 
 | `notebooks/02_analyses.ipynb` | Analyses complémentaires sur la base finale (lecture seule) : panier moyen, graphiques de la soutenance |
 | `data/` | Fichiers sources, à ajouter manuellement (non versionnés) |
 | `bookworld_final.db` | Base finale, générée par `pipeline.py` (non versionnée) |
+| `docs/` | Présentation de soutenance et graphiques |
 
 ### Base finale
 
