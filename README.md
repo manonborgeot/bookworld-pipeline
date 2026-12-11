@@ -1,6 +1,6 @@
 # BookWorld – Pipeline de données et API REST
 
-Projet réalisé dans le cadre du titre RNCP 37827 (Data Analyst).
+Projet réalisé dans le cadre du titre RNCP 37827 (Développeur en intelligence artificielle).
 
 BookWorld est une entreprise fictive de vente de livres en ligne, dont les données sont dispersées entre plusieurs sources. Ce projet construit un pipeline qui :
 
